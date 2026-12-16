@@ -30,21 +30,21 @@ type LessonRequest struct {
 }
 
 type LessonResponse struct {
-	ID             uint       `json:"id"`
-	Title          string     `json:"title"`
-	Description    string     `json:"description"`
-	Content        string     `json:"content"`
-	Category       string     `json:"category"`
-	Difficulty     string     `json:"difficulty"`
-	LessonType     string     `json:"lessonType"`
-	VideoURL       string     `json:"videoUrl"`
-	Tags           []string   `json:"tags"`
-	CreatedAt      time.Time  `json:"createdAt"`
-	ReadByStudents []uint     `json:"readByStudents"`
-	IsRead         bool       `json:"isRead"`
-	FileURL        string     `json:"fileUrl,omitempty"`
-	FileName       string     `json:"fileName,omitempty"`
-	FileSize       int64      `json:"fileSize,omitempty"`
+	ID             uint      `json:"id"`
+	Title          string    `json:"title"`
+	Description    string    `json:"description"`
+	Content        string    `json:"content"`
+	Category       string    `json:"category"`
+	Difficulty     string    `json:"difficulty"`
+	LessonType     string    `json:"lessonType"`
+	VideoURL       string    `json:"videoUrl"`
+	Tags           []string  `json:"tags"`
+	CreatedAt      time.Time `json:"createdAt"`
+	ReadByStudents []uint    `json:"readByStudents"`
+	IsRead         bool      `json:"isRead"`
+	FileURL        string    `json:"fileUrl,omitempty"`
+	FileName       string    `json:"fileName,omitempty"`
+	FileSize       int64     `json:"fileSize,omitempty"`
 }
 
 func buildLessonResponse(l models.Lesson, currentUserID uint) LessonResponse {

@@ -87,17 +87,18 @@ function LessonFullScreenViewer({
   onMarkRead,
 }: LessonViewerProps) {
   const [sidebarTab, setSidebarTab] = useState<"topics" | "content">("topics");
-  const [mainView, setMainView] = useState<"material" | "content">("material");
+  const defaultView = lesson?.fileUrl ? "material" : "content";
+  const [mainView, setMainView] = useState<"material" | "content">(defaultView);
   const [markingRead, setMarkingRead] = useState(false);
 
-  // Dars almashganda asosiy ko'rinishni moslash
-  useEffect(() => {
-    if (lesson?.fileUrl) {
-      setMainView("material");
-    } else {
-      setMainView("content");
-    }
-  }, [lesson?.id, lesson?.fileUrl]);
+  // Dars almashganda asosiy ko'rinishni moslash — render paytida (effektda emas:
+  // aks holda yangi dars bir kadr eski ko'rinishda chiqib, keyin qayta chiziladi)
+  const viewKey = `${lesson?.id}|${lesson?.fileUrl ?? ""}`;
+  const [prevViewKey, setPrevViewKey] = useState(viewKey);
+  if (viewKey !== prevViewKey) {
+    setPrevViewKey(viewKey);
+    setMainView(defaultView);
+  }
 
   // Tartiblangan darslar ro'yxati
   const orderedLessons = useMemo(() => {

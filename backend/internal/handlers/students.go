@@ -11,6 +11,7 @@ import (
 	"cyberai-backend/internal/models"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 type StudentResponse struct {
@@ -185,15 +186,10 @@ func DeleteStudent(c *gin.Context) {
 		return
 	}
 
-	// Cascade-delete related rows first (GORM soft-delete won't cascade automatically)
-	database.DB.Where("user_id = ?", id).Delete(&models.ModuleProgress{})
-	database.DB.Where("student_id = ?", id).Delete(&models.Assignment{})
-	database.DB.Where("user_id = ?", id).Delete(&models.CTFSolve{})
-	database.DB.Where("user_id = ?", id).Delete(&models.Certificate{})
-	database.DB.Where("user_id = ?", id).Delete(&models.LessonRead{})
-
-	// Delete the user itself
-	if err := database.DB.Delete(&user).Error; err != nil {
+	// O'quvchi va unga bog'liq barcha yozuvlar bitta tranzaksiyada butunlay o'chiriladi
+	if err := database.DB.Transaction(func(tx *gorm.DB) error {
+		return purgeStudent(tx, user.ID)
+	}); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "O'quvchini o'chirishda xatolik"})
 		return
 	}
@@ -201,4 +197,40 @@ func DeleteStudent(c *gin.Context) {
 	middleware.ForgetUser(user.ID)
 
 	c.JSON(http.StatusOK, gin.H{"message": "O'quvchi muvaffaqiyatli o'chirildi"})
+}
+
+// purgeStudent o'quvchini va unga bog'liq barcha yozuvlarni butunlay (hard) o'chiradi.
+// Soft delete'da ism va login noyob indeksda qolib ketardi — shu ism/login bilan
+// qayta ro'yxatdan o'tib bo'lmasdi. Tartib muhim: avval tashqi kalit bilan bog'langan yozuvlar.
+func purgeStudent(tx *gorm.DB, id uint) error {
+	assignmentIDs := tx.Unscoped().Model(&models.Assignment{}).Select("id").Where("student_id = ?", id)
+	if err := tx.Unscoped().Where("assignment_id IN (?)", assignmentIDs).Delete(&models.AssignmentQuestion{}).Error; err != nil {
+		return err
+	}
+	if err := tx.Unscoped().Where("student_id = ?", id).Delete(&models.Assignment{}).Error; err != nil {
+		return err
+	}
+	for _, m := range []interface{}{&models.ModuleProgress{}, &models.CTFSolve{}, &models.Certificate{}, &models.LessonRead{}} {
+		if err := tx.Unscoped().Where("user_id = ?", id).Delete(m).Error; err != nil {
+			return err
+		}
+	}
+	return tx.Unscoped().Delete(&models.User{}, id).Error
+}
+
+// releaseDeletedIdentity avval soft-delete qilingan (eski kod bilan o'chirilgan) foydalanuvchilarni
+// butunlay o'chiradi, agar ular shu ism yoki loginni noyob indeksda band qilib turgan bo'lsa.
+func releaseDeletedIdentity(tx *gorm.DB, name, username string) error {
+	var ids []uint
+	if err := tx.Unscoped().Model(&models.User{}).
+		Where("deleted_at IS NOT NULL AND role = ? AND (name = ? OR username = ?)", models.RoleStudent, name, username).
+		Pluck("id", &ids).Error; err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := purgeStudent(tx, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }

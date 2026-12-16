@@ -60,7 +60,14 @@ func GetModuleCertificate(c *gin.Context) {
 			Score:            mp.Score,
 			IssuedAt:         time.Now(),
 		}
-		database.DB.Create(&cert)
+		// Parallel so'rov sertifikatni allaqachon yaratgan bo'lishi mumkin (noyob indeks) —
+		// unda bazadagisini olamiz, aks holda tekshirib bo'lmaydigan kod chop etilardi.
+		if err := database.DB.Create(&cert).Error; err != nil {
+			if err := database.DB.Where("user_id = ? AND module_id = ?", userID, moduleID).First(&cert).Error; err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Sertifikatni saqlashda xato"})
+				return
+			}
+		}
 	}
 
 	png, err := renderCertificatePNG(certificateData{

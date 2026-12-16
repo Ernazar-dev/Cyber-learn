@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"html"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -260,7 +261,8 @@ func fetchRSS(src newsSource) ([]NewsArticle, error) {
 	}
 
 	var feed rssFeed
-	if err := xml.NewDecoder(resp.Body).Decode(&feed); err != nil {
+	// Tashqi lenta — hajmi cheklanadi (ulkan javob xotirani to'ldirmasin)
+	if err := xml.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&feed); err != nil {
 		return nil, err
 	}
 

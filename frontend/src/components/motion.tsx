@@ -56,11 +56,8 @@ export function CountUp({ value, duration = 1300, decimals = 0, suffix = "", sep
   const { ref, inView } = useInView<HTMLSpanElement>(0.3);
   const [n, setN] = useState(0);
   useEffect(() => {
-    if (!inView) return;
-    if (prefersReducedMotion()) {
-      setN(value);
-      return;
-    }
+    // Harakat kamaytirilgan rejimda animatsiya yo'q — qiymat render paytida to'g'ridan-to'g'ri ko'rsatiladi
+    if (!inView || prefersReducedMotion()) return;
     let raf = 0;
     const start = performance.now();
     const tick = (t: number) => {
@@ -71,7 +68,8 @@ export function CountUp({ value, duration = 1300, decimals = 0, suffix = "", sep
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [inView, value, duration]);
-  const text = separator ? n.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) : n.toFixed(decimals);
+  const shown = inView && prefersReducedMotion() ? value : n;
+  const text = separator ? shown.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) : shown.toFixed(decimals);
   return <span ref={ref}>{text}{suffix}</span>;
 }
 

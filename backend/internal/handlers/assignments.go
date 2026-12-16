@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -183,6 +184,22 @@ func CreateAssignment(c *gin.Context) {
 	assignmentType := models.AssignmentType(req.AssignmentType)
 	if assignmentType == "" {
 		assignmentType = models.AssignmentTypeNazariy
+	}
+	if assignmentType != models.AssignmentTypeNazariy && assignmentType != models.AssignmentTypeAmaliy {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Topshiriq turi noto'g'ri (Nazariy yoki Amaliy)"})
+		return
+	}
+	var module models.Module
+	if err := database.DB.First(&module, req.TargetModuleID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Modul topilmadi"})
+		return
+	}
+	// To'g'ri javob indeksi variantlar oralig'ida bo'lmasa, savolni hech kim to'g'ri yecha olmaydi
+	for i, q := range req.Questions {
+		if q.CorrectAnswer < 0 || q.CorrectAnswer >= len(q.Options) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("%d-savol: to'g'ri javob variantlar orasidan tanlanishi kerak", i+1)})
+			return
+		}
 	}
 
 	// Rows created for an "all students" assignment share a BatchID so that

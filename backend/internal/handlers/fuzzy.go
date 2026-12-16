@@ -57,6 +57,22 @@ func UpdateFuzzyWeights(c *gin.Context) {
 		fw.IntermediateThreshold = *req.IntermediateThreshold
 	}
 
-	database.DB.Save(&fw)
+	// Og'irliklar va chegaralar 0..1 oralig'ida, boshlang'ich chegara o'rta chegaradan kichik bo'lishi
+	// shart — aks holda darajalar (Beginner/Intermediate/Advanced) noto'g'ri aniqlanadi
+	for _, v := range []float64{fw.Rule1Weight, fw.Rule2Weight, fw.Rule3Weight, fw.BeginnerThreshold, fw.IntermediateThreshold} {
+		if v < 0 || v > 1 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Qiymatlar 0 va 1 oralig'ida bo'lishi kerak"})
+			return
+		}
+	}
+	if fw.BeginnerThreshold >= fw.IntermediateThreshold {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Boshlang'ich chegara o'rta chegaradan kichik bo'lishi kerak"})
+		return
+	}
+
+	if err := database.DB.Save(&fw).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Saqlashda xato"})
+		return
+	}
 	c.JSON(http.StatusOK, fw)
 }

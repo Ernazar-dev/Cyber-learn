@@ -44,7 +44,7 @@ export function runFuzzyEngine(
 
   const score = (rule1 * rule1Weight + rule2 * rule2Weight + rule3 * rule3Weight) / (rule1 + rule2 + rule3 + 0.001);
 
-  let level: "Beginner" | "Intermediate" | "Advanced" = "Beginner";
+  let level: "Beginner" | "Intermediate" | "Advanced";
   if (score < beginnerThreshold) {
     level = "Beginner";
   } else if (score < intermediateThreshold) {

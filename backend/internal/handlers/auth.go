@@ -264,6 +264,10 @@ func Register(c *gin.Context) {
 	}
 
 	name := strings.TrimSpace(req.Name)
+	if utf8.RuneCountInString(name) < 2 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Ism kamida 2 belgidan iborat bo'lsin"})
+		return
+	}
 	username := normalizeUsername(req.Username)
 	if !validUsername(username) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Login kamida 4 belgidan iborat bo'lsin"})
@@ -293,17 +297,21 @@ func Register(c *gin.Context) {
 		Role:     models.RoleStudent,
 		Level:    models.LevelBeginner,
 	}
-	if err := database.DB.Create(&newUser).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Foydalanuvchi yaratishda xato"})
-		return
-	}
-
-	// Modul progresslari va "hamma o'quvchilar" topshiriqlarining nusxalari —
-	// paketlarda va bitta tranzaksiyada (masofaviy bazada har bir so'rov qimmat).
+	// Foydalanuvchi, modul progresslari va "hamma o'quvchilar" topshiriqlarining nusxalari —
+	// bitta tranzaksiyada: biror qadam xato bersa, modulsiz "yarim" hisob qolib ketmaydi.
 	if err := database.DB.Transaction(func(tx *gorm.DB) error {
+		// Eski (soft-delete) yozuvlar ism/loginni noyob indeksda band qilib turmasin
+		if err := releaseDeletedIdentity(tx, name, username); err != nil {
+			return err
+		}
+		if err := tx.Create(&newUser).Error; err != nil {
+			return err
+		}
 		return seedNewStudent(tx, newUser)
 	}); err != nil {
-		log.Printf("Yangi o'quvchi (%d) uchun boshlang'ich ma'lumotlar to'liq yaratilmadi: %v", newUser.ID, err)
+		log.Printf("Ro'yxatdan o'tishda xato (%s): %v", username, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Foydalanuvchi yaratishda xato"})
+		return
 	}
 
 	token, err := middleware.GenerateToken(newUser.ID, newUser.Name, string(newUser.Role), newUser.TokenVersion)
@@ -359,7 +367,14 @@ func SetStudentCredentials(c *gin.Context) {
 	// Yangi parol berildi — o'quvchining eski tokenlari (masalan, begona qurilmada) bekor bo'ladi
 	updates["token_version"] = gorm.Expr("token_version + 1")
 
-	if err := database.DB.Model(&student).Updates(updates).Error; err != nil {
+	if err := database.DB.Transaction(func(tx *gorm.DB) error {
+		if u, ok := updates["username"].(string); ok {
+			if err := releaseDeletedIdentity(tx, "", u); err != nil {
+				return err
+			}
+		}
+		return tx.Model(&student).Updates(updates).Error
+	}); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Saqlashda xato"})
 		return
 	}
