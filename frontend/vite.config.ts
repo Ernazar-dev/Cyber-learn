@@ -11,5 +11,18 @@ export default defineConfig({
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url))
     }
-  }
+  },
+  build: {
+    rolldownOptions: {
+      output: {
+        // React kamdan-kam o'zgaradi — alohida bo'lak bo'lsa, har deploy'dan keyin
+        // brauzer uni keshdan oladi va faqat ilova kodini qayta yuklaydi
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
 })

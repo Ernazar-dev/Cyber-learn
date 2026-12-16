@@ -5,11 +5,13 @@ import { App as AntApp, Flex, Spin } from "antd";
 import { useAppStore } from "@/store/useAppStore";
 import { registerNotify } from "@/lib/notify";
 import { directions } from "@/data/curriculum";
-import { AppLayout } from "@/components/AppLayout";
-import { AIAssistant } from "@/components/AIAssistant";
-import Landing from "@/pages/Landing";
-import AuthPage from "@/pages/AuthPage";
-import NotFound from "@/pages/not-found";
+// Birinchi ekran ham alohida bo'laklarda: mehmon faqat Landing/AuthPage'ni, kirgan
+// foydalanuvchi esa faqat AppLayout'ni yuklaydi (har biri o'z antd komponentlari bilan)
+const AppLayout = lazy(() => import("@/components/AppLayout").then((m) => ({ default: m.AppLayout })));
+const AIAssistant = lazy(() => import("@/components/AIAssistant").then((m) => ({ default: m.AIAssistant })));
+const Landing = lazy(() => import("@/pages/Landing"));
+const AuthPage = lazy(() => import("@/pages/AuthPage"));
+const NotFound = lazy(() => import("@/pages/not-found"));
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const Directions = lazy(() => import("@/pages/Directions"));
 const DirectionDetail = lazy(() => import("@/pages/DirectionDetail"));
@@ -89,30 +91,39 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const fullScreenSpin = (
+    <Flex align="center" justify="center" style={{ minHeight: "100dvh" }}>
+      <Spin size="large" />
+    </Flex>
+  );
+
   return (
     <QueryClientProvider client={queryClient}>
       <NotifyBridge />
-      {verifying ? (
-        <Flex align="center" justify="center" style={{ minHeight: "100dvh" }}>
-          <Spin size="large" />
-        </Flex>
-      ) : !currentUser ? (
-        showAuth ? (
-          <AuthPage onBack={() => setShowAuth(false)} />
+      <Suspense fallback={fullScreenSpin}>
+        {verifying ? (
+          fullScreenSpin
+        ) : !currentUser ? (
+          showAuth ? (
+            <AuthPage onBack={() => setShowAuth(false)} />
+          ) : (
+            <Landing onGetStarted={() => setShowAuth(true)} />
+          )
         ) : (
-          <Landing onGetStarted={() => setShowAuth(true)} />
-        )
-      ) : (
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <AppLayout>
-            {/* Sahifalar alohida bo'laklarda yuklanadi (lazy) — birinchi ochilish tezroq */}
-            <Suspense fallback={<Flex justify="center" style={{ padding: 80 }}><Spin /></Flex>}>
-              <Routes />
+          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+            <AppLayout>
+              {/* Sahifalar alohida bo'laklarda yuklanadi (lazy) — birinchi ochilish tezroq */}
+              <Suspense fallback={<Flex justify="center" style={{ padding: 80 }}><Spin /></Flex>}>
+                <Routes />
+              </Suspense>
+            </AppLayout>
+            {/* Yordamchi tugmasi asosiy sahifadan keyin, o'z bo'lagida yuklanadi */}
+            <Suspense fallback={null}>
+              <AIAssistant />
             </Suspense>
-          </AppLayout>
-          <AIAssistant />
-        </WouterRouter>
-      )}
+          </WouterRouter>
+        )}
+      </Suspense>
     </QueryClientProvider>
   );
 }
